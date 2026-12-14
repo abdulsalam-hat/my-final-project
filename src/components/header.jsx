@@ -8,7 +8,7 @@ export default function Header({ user, onLogout }) {
   return (
     <header className="bg-white/95 backdrop-blur shadow-sm sticky top-0 z-50 border-b border-gray-100">
       <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-        <Link to="/" className="font-bold text-lg whitespace-nowrap hover:text-zinc-700 transition-colors flex items-center gap-1"><span className="bg-zinc-900 text-white w-7 h-7 rounded-lg flex items-center justify-center text-sm">✍️</span>Blog</Link>
+        <Link to="/" className="font-bold text-lg whitespace-nowrap hover:text-zinc-700 transition-colors flex items-center gap-1"><span className="bg-zinc-900 text-white w-7 h-7 rounded-lg flex items-center justify-center text-sm"></span>Blog</Link>
         <nav className="flex items-center gap-1 sm:gap-2">
           <NavLink to="/" className={linkStyle}>Home</NavLink>
           {user && <><NavLink to="/create" className={linkStyle}>+ Create</NavLink><NavLink to="/profile" className={linkStyle}>Profile</NavLink></>}
