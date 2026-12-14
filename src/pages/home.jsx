@@ -7,42 +7,48 @@ export default function Home({ user, onLogout }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const getLocal = (key) => {
+      try {
+        const v = JSON.parse(localStorage.getItem(key) || "[]");
+        return Array.isArray(v) ? v : [];
+      } catch { return []; }
+    };
+
+    const loadLocal = () => {
+      let local = [];
+      // SAME AS PROFILE: read ALL my_posts_* no matter the email/id
+      Object.keys(localStorage).forEach((key) => {
+        if (key.startsWith("my_posts_")) {
+          local = [...local, ...getLocal(key)];
+        }
+      });
+      local = [...local, ...getLocal("my_posts"), ...getLocal("blog_posts"), ...getLocal("posts"), ...getLocal("all_posts")];
+      return local;
+    };
+
+    const clean = (all) => {
+      const deletedIds = getLocal("deleted_posts");
+      const seen = new Set();
+      return all.filter((p) => {
+        const id = String(p._id || p.id);
+        if (!id) return false;
+        if (deletedIds.map(String).includes(id)) return false;
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
+    };
+
     fetch("https://field-notes-staging.up.railway.app/api/v1/posts")
       .then((res) => res.json())
       .then((data) => {
         const list = data.data || data.posts || data;
-        let all = Array.isArray(list) ? [...list] : [];
-        Object.keys(localStorage).forEach((key) => {
-          if (key.startsWith("my_posts_")) {
-            try {
-              const local = JSON.parse(localStorage.getItem(key) || "[]");
-              if (Array.isArray(local)) all = [...local, ...all];
-            } catch {}
-          }
-        });
-        const deletedIds = JSON.parse(localStorage.getItem("deleted_posts") || "[]");
-        const seen = new Set();
-        all = all.filter((p) => {
-          const id = String(p._id || p.id);
-          if (deletedIds.map(String).includes(id)) return false;
-          if (seen.has(id)) return false;
-          seen.add(id);
-          return true;
-        });
-        setPosts(all);
+        let api = Array.isArray(list) ? [...list] : [];
+        // Local first, then API - so your posts no go disappear under API posts
+        setPosts(clean([...loadLocal(), ...api]));
       })
       .catch(() => {
-        let all = [];
-        Object.keys(localStorage).forEach((key) => {
-          if (key.startsWith("my_posts_")) {
-            try {
-              const local = JSON.parse(localStorage.getItem(key) || "[]");
-              if (Array.isArray(local)) all = [...local, ...all];
-            } catch {}
-          }
-        });
-        const deletedIds = JSON.parse(localStorage.getItem("deleted_posts") || "[]");
-        setPosts(all.filter((p) => !deletedIds.map(String).includes(String(p._id || p.id))));
+        setPosts(clean(loadLocal()));
       })
       .finally(() => setLoading(false));
   }, []);

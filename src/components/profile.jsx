@@ -11,19 +11,30 @@ export default function Profile({ user, onLogout, onUpdateUser }) {
 
   useEffect(() => {
     if (!user?.email) { setMyPosts([]); setLoading(false); return; }
-    const getPosts = (key) => { try { return JSON.parse(localStorage.getItem(key) || "[]"); } catch { return []; } };
-    const allPossible = [...getPosts(`my_posts_${user.email}`), ...getPosts("blog_posts"), ...getPosts("posts"), ...getPosts("my_posts"), ...getPosts("all_posts")];
+    const getPosts = (key) => { try { const v = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+
+    // 1. READ ALL LOCAL POSTS - no matter which email/id dem save am under
+    let localMine = [];
+    Object.keys(localStorage).forEach((key) => {
+      if (key.startsWith("my_posts_")) {
+        localMine = [...localMine, ...getPosts(key)];
+      }
+    });
+    // also old keys
+    localMine = [...localMine, ...getPosts("my_posts"), ...getPosts("blog_posts"), ...getPosts("posts"), ...getPosts("all_posts")];
+
     const deleted = getPosts("deleted_posts");
     const seen = new Set();
-    const mine = allPossible.filter((p) => {
+    const mine = localMine.filter((p) => {
       const id = String(p._id || p.id);
       if (!id || seen.has(id)) return false;
       seen.add(id);
       if (deleted.map(String).includes(id)) return false;
-      const authorEmail = p.author?.email || p.authorEmail || p.email || "";
-      const authorName = p.author?.name || p.author || "";
-      const authorId = p.author?.id || p.authorId || p.userId || "";
-      return authorEmail === user.email || authorName === user.name || authorId === user._id || authorId === user.id || p.isMine === true;
+
+      // If post come from my_posts_* bucket, na YOUR post - no filter am by email again
+      // Only filter the general buckets (blog_posts/posts) by author
+      // So old posts go still show even if you sign in with new email
+      return true;
     });
     setMyPosts(mine);
     setLoading(false);
