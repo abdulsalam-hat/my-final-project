@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Home from "./pages/home";
 import Createblog from "./pages/createblog";
 import Signup from "./pages/SignUp";
@@ -7,6 +7,12 @@ import Signin from "./pages/SignIn";
 import Profile from "./components/profile";
 import Header from "./components/header";
 import BlogDetail from "./pages/BlogDetail";
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  return null;
+}
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -17,7 +23,6 @@ export default function App() {
     if (saved) {
       try {
         let parsed = JSON.parse(saved);
-       
         if (parsed?.email) {
           const savedAvatar = localStorage.getItem(`avatar_${parsed.email}`);
           if (savedAvatar) parsed = { ...parsed, avatar: savedAvatar };
@@ -30,7 +35,6 @@ export default function App() {
 
   const login = (userData, token) => {
     if (userData) {
-      // ✅ FIX: Restore picture on LOGIN - this was the main bug
       let userWithAvatar = userData;
       if (userData.email) {
         const savedAvatar = localStorage.getItem(`avatar_${userData.email}`);
@@ -46,26 +50,25 @@ export default function App() {
     setUser(null);
     localStorage.removeItem("blog_user");
     localStorage.removeItem("token");
-    // ✅ FIX: DON'T delete these - they must survive logout
-    // - avatar_${email} -> your profile picture
-    // - my_posts_${email} -> your created blogs
-    // - deleted_posts -> your deleted blogs
   };
 
-  // ✅ For Edit Picture in Profile, so Header updates too
   const updateUser = (updatedUser) => {
     setUser(updatedUser);
     localStorage.setItem("blog_user", JSON.stringify(updatedUser));
-    // ✅ Also save picture by email
     if (updatedUser?.email && updatedUser?.avatar) {
       localStorage.setItem(`avatar_${updatedUser.email}`, updatedUser.avatar);
     }
   };
 
-  if (loading) return <p className="text-center mt-20">Loading...</p>;
+  if (loading) return (
+    <div className="min-h-screen flex items-center justify-center bg-[#e8eaee]">
+      <p className="text-lg font-semibold animate-pulse">Loading your blog...</p>
+    </div>
+  );
 
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <Header user={user} onLogout={logout} />
       <Routes>
         <Route path="/" element={<Home user={user} onLogout={logout} />} />
@@ -74,7 +77,6 @@ export default function App() {
         <Route path="/profile" element={user ? <Profile user={user} onLogout={logout} onUpdateUser={updateUser} /> : <Navigate to="/signin" replace />} />
         <Route path="/signup" element={user ? <Navigate to="/profile" replace /> : <Signup onLogin={login} />} />
         <Route path="/signin" element={user ? <Navigate to="/profile" replace /> : <Signin onLogin={login} />} />
-        <Route path="/SignIn" element={user ? <Navigate to="/profile" replace /> : <Signin onLogin={login} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
