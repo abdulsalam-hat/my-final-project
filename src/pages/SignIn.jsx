@@ -49,11 +49,18 @@ export default function SignIn({ onLogin }) {
       }
 
       const apiUser = data.user || data.data?.user || {};
+      const cleanEmail = (apiUser.email || email.trim().toLowerCase()).trim().toLowerCase();
+      const userId = apiUser._id || apiUser.id;
+
+      // Keep old avatar if API no return new one, so your picture no go reset
+      const savedAvatar = localStorage.getItem(`avatar_${cleanEmail}`);
+
       const userToSave = {
         name: apiUser.name || apiUser.username || name || email.split("@")[0],
-        email: apiUser.email || email.trim().toLowerCase(),
-        avatar: apiUser.avatar || apiUser.profilePic || "https://i.pravatar.cc/100?img=12",
-        id: apiUser._id || apiUser.id,
+        email: cleanEmail,
+        avatar: apiUser.avatar || apiUser.profilePic || savedAvatar || "https://i.pravatar.cc/100?img=12",
+        _id: userId, // FIX: save _id
+        id: userId,  // FIX: save id too - so both go match
       };
 
       localStorage.setItem("token", token);

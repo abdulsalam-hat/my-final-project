@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 
-export default function Createblog() {
+export default function Createblog({ user: propUser }) {
   const navigate = useNavigate();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -21,7 +21,6 @@ export default function Createblog() {
     reader.readAsDataURL(file);
   };
 
-  
   const handleUrlChange = (e) => {
     const url = e.target.value;
     setImageUrl(url);
@@ -35,10 +34,62 @@ export default function Createblog() {
     setImageUrl("");
   };
 
+  const saveLocal = (newPost, user) => {
+    if (!user?.email) return;
+    const email = String(user.email).trim().toLowerCase();
+    const key = `my_posts_${email}`;
+    const localPosts = JSON.parse(localStorage.getItem(key) || "[]");
+    localPosts.unshift(newPost);
+    localStorage.setItem(key, JSON.stringify(localPosts));
+    // Make sure new post no dey inside deleted_posts
+    try {
+      const deleted = JSON.parse(localStorage.getItem("deleted_posts") || "[]");
+      const filtered = deleted.filter((id) => String(id) !== String(newPost._id || newPost.id));
+      localStorage.setItem("deleted_posts", JSON.stringify(filtered));
+    } catch {}
+  };
+
+  const getUser = () => {
+    if (propUser?.email) return { ...propUser, email: String(propUser.email).trim().toLowerCase() };
+    try {
+      const u = JSON.parse(localStorage.getItem("blog_user") || "{}");
+      if (u.email) u.email = String(u.email).trim().toLowerCase();
+      return u;
+    } catch { return {}; }
+  };
+
+  const buildPost = (id, user) => {
+    const finalImage = image || "https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=800";
+    const userId = user._id || user.id;
+    return {
+      _id: id,
+      id: id,
+      title,
+      description,
+      content: description,
+      tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
+      image: finalImage,
+      // Save author in ALL formats so Profile go match anyhow
+      author: {
+        _id: userId,
+        id: userId,
+        name: user.name || "You",
+        email: user.email,
+        avatar: user.avatar,
+      },
+      authorEmail: user.email,
+      authorId: userId,
+      userId: userId,
+      email: user.email,
+      createdAt: new Date().toISOString(),
+    };
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     const token = localStorage.getItem("token");
+    const user = getUser();
     try {
       const res = await fetch(
         "https://field-notes-staging.up.railway.app/api/v1/posts",
@@ -60,61 +111,12 @@ export default function Createblog() {
 
       const savedData = await res.json().catch(() => ({}));
       const serverPost = savedData.post || savedData.data || savedData;
-
-      const user = JSON.parse(localStorage.getItem("blog_user") || "{}");
-      const finalImage = image || "https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=800";
-
-      const newPost = {
-        _id: serverPost._id || serverPost.id || `local-${Date.now()}`,
-        title,
-        description,
-        content: description,
-        tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
-        image: finalImage,
-        author: {
-          _id: user._id || user.id,
-          name: user.name || "You",
-          email: user.email,
-          avatar: user.avatar,
-        },
-        createdAt: new Date().toISOString(),
-      };
-      if (user.email) {
-        const key = `my_posts_${user.email}`;
-        const localPosts = JSON.parse(localStorage.getItem(key) || "[]");
-        localPosts.unshift(newPost);
-        localStorage.setItem(key, JSON.stringify(localPosts));
-      }
-
-      if (res.ok) navigate("/profile");
-      else {
-        
-        navigate("/profile");
-      }
+      const newPost = buildPost(serverPost._id || serverPost.id || `local-${Date.now()}`, user);
+      saveLocal(newPost, user);
+      navigate("/profile");
     } catch {
-      
-      const user = JSON.parse(localStorage.getItem("blog_user") || "{}");
-      const newPost = {
-        _id: `local-${Date.now()}`,
-        title,
-        description,
-        content: description,
-        tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
-        image: image || "https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=800",
-        author: {
-          _id: user._id || user.id,
-          name: user.name || "You",
-          email: user.email,
-          avatar: user.avatar,
-        },
-        createdAt: new Date().toISOString(),
-      };
-      if (user.email) {
-        const key = `my_posts_${user.email}`;
-        const localPosts = JSON.parse(localStorage.getItem(key) || "[]");
-        localPosts.unshift(newPost);
-        localStorage.setItem(key, JSON.stringify(localPosts));
-      }
+      const newPost = buildPost(`local-${Date.now()}`, user);
+      saveLocal(newPost, user);
       navigate("/profile");
     } finally {
       setLoading(false);
@@ -178,7 +180,6 @@ export default function Createblog() {
           </label>
         )}
 
-        {/* URL MODE */}
         {imageMode === "url" && !preview && (
           <input
             value={imageUrl}
@@ -188,7 +189,6 @@ export default function Createblog() {
           />
         )}
 
-        {/* PREVIEW - works for both */}
         {preview && (
           <div className="relative">
             <img src={preview} alt="Preview" className="w-full h-48 object-cover rounded-xl" />

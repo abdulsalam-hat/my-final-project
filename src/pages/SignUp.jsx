@@ -19,12 +19,13 @@ export default function Signup({ onLogin }) {
 
     setLoading(true);
     try {
+      const cleanEmail = email.trim().toLowerCase();
       const res = await fetch(
         "https://field-notes-staging.up.railway.app/api/v1/auth/register",
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, email, password }),
+          body: JSON.stringify({ name: name.trim(), email: cleanEmail, password }),
         }
       );
 
@@ -32,7 +33,12 @@ export default function Signup({ onLogin }) {
       console.log(data);
 
       if (!res.ok) {
-        return setError(data.message || "Signup failed");
+        // If email don exist before, no create new empty account - tell am to login
+        const msg = data.message || "Signup failed";
+        if (msg.toLowerCase().includes("exist") || msg.toLowerCase().includes("already") || msg.toLowerCase().includes("taken")) {
+          return setError("This email already get account. Please Login instead - your old posts still dey.");
+        }
+        return setError(msg);
       }
 
       const token = data.token || data.accessToken || data.data?.token;
@@ -40,11 +46,15 @@ export default function Signup({ onLogin }) {
 
       // Build user object - same as SignIn
       const apiUser = data.user || data.data?.user || {};
+      const userId = apiUser._id || apiUser.id;
+      const savedAvatar = localStorage.getItem(`avatar_${cleanEmail}`);
+
       const userToSave = {
         name: apiUser.name || name,
-        email: apiUser.email || email.trim().toLowerCase(),
-        avatar: apiUser.avatar || "https://i.pravatar.cc/100?img=12",
-        id: apiUser._id || apiUser.id,
+        email: apiUser.email ? apiUser.email.trim().toLowerCase() : cleanEmail,
+        avatar: apiUser.avatar || apiUser.profilePic || savedAvatar || "https://i.pravatar.cc/100?img=12",
+        _id: userId, // FIX: save _id
+        id: userId,  // FIX: save id too
       };
 
       // ✅ MUST match App.jsx key: "blog_user"

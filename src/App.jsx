@@ -14,6 +14,13 @@ function ScrollToTop() {
   return null;
 }
 
+// Make email always same - no Capital / space wahala
+const normalizeUser = (u) => {
+  if (!u) return u;
+  const email = u.email ? String(u.email).trim().toLowerCase() : u.email;
+  return { ...u, email };
+};
+
 export default function App() {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -22,7 +29,7 @@ export default function App() {
     const saved = localStorage.getItem("blog_user");
     if (saved) {
       try {
-        let parsed = JSON.parse(saved);
+        let parsed = normalizeUser(JSON.parse(saved));
         if (parsed?.email) {
           const savedAvatar = localStorage.getItem(`avatar_${parsed.email}`);
           if (savedAvatar) parsed = { ...parsed, avatar: savedAvatar };
@@ -35,10 +42,10 @@ export default function App() {
 
   const login = (userData, token) => {
     if (userData) {
-      let userWithAvatar = userData;
-      if (userData.email) {
-        const savedAvatar = localStorage.getItem(`avatar_${userData.email}`);
-        if (savedAvatar) userWithAvatar = { ...userData, avatar: savedAvatar };
+      let userWithAvatar = normalizeUser(userData);
+      if (userWithAvatar.email) {
+        const savedAvatar = localStorage.getItem(`avatar_${userWithAvatar.email}`);
+        if (savedAvatar) userWithAvatar = { ...userWithAvatar, avatar: savedAvatar };
       }
       setUser(userWithAvatar);
       localStorage.setItem("blog_user", JSON.stringify(userWithAvatar));
@@ -50,13 +57,16 @@ export default function App() {
     setUser(null);
     localStorage.removeItem("blog_user");
     localStorage.removeItem("token");
+    // IMPORTANT: We NO dey delete my_posts_* or deleted_posts here
+    // So your posts go still dey when you login again
   };
 
   const updateUser = (updatedUser) => {
-    setUser(updatedUser);
-    localStorage.setItem("blog_user", JSON.stringify(updatedUser));
-    if (updatedUser?.email && updatedUser?.avatar) {
-      localStorage.setItem(`avatar_${updatedUser.email}`, updatedUser.avatar);
+    const normalized = normalizeUser(updatedUser);
+    setUser(normalized);
+    localStorage.setItem("blog_user", JSON.stringify(normalized));
+    if (normalized?.email && normalized?.avatar) {
+      localStorage.setItem(`avatar_${normalized.email}`, normalized.avatar);
     }
   };
 
