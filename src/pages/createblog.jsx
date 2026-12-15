@@ -11,14 +11,57 @@ export default function Createblog({ user: propUser }) {
   const [imageMode, setImageMode] = useState("upload");
   const [imageUrl, setImageUrl] = useState("");
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [compressing, setCompressing] = useState(false);
 
-  const handleImageUpload = (e) => {
+  // FIX FOR PHONE: Compress any phone photo to max 800px / ~200KB before sending
+  const compressImage = (file) => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          const MAX = 800;
+          let w = img.width;
+          let h = img.height;
+          if (w > MAX) {
+            h = (h * MAX) / w;
+            w = MAX;
+          }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL("image/jpeg", 0.7));
+        };
+        img.onerror = () => reject(new Error("Invalid image"));
+        img.src = e.target.result;
+      };
+      reader.onerror = () => reject(new Error("Cannot read file"));
+      reader.readAsDataURL(file);
+    });
+  };
+
+  const handleImageUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    setPreview(URL.createObjectURL(file));
-    const reader = new FileReader();
-    reader.onloadend = () => setImage(reader.result);
-    reader.readAsDataURL(file);
+    setError("");
+    if (!file.type.startsWith("image/")) {
+      setError("Please pick a photo, not video.");
+      return;
+    }
+    setCompressing(true);
+    try {
+      setPreview(URL.createObjectURL(file));
+      const compressed = await compressImage(file);
+      setImage(compressed);
+    } catch {
+      setError("Cannot read this photo. Try another photo or use Image URL.");
+    } finally {
+      setCompressing(false);
+    }
+    e.target.value = "";
   };
 
   const handleUrlChange = (e) => {
@@ -90,7 +133,12 @@ export default function Createblog({ user: propUser }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
     if (!title.trim() || !description.trim()) return;
+    if (compressing) {
+      setError("Wait, photo still dey compress...");
+      return;
+    }
     setLoading(true);
     const token = localStorage.getItem("token");
     const user = getUser();
@@ -131,7 +179,14 @@ export default function Createblog({ user: propUser }) {
       );
 
       const savedData = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(savedData.message || "Server reject post");
+      // FIX FOR PHONE: No hide server error as "offline" again
+      // Before: e dey save local and navigate, you think e work but laptop no see am
+      // Now: e show real error, you fit retry
+      if (!res.ok) {
+        setError("Server say: " + (savedData.message || savedData.error || "Try smaller photo / login again"));
+        setLoading(false);
+        return;
+      }
 
       const serverPost = savedData.post || savedData.data || savedData;
       // FIX: If server return full post with author, use am. If not, use our buildPost
@@ -149,12 +204,8 @@ export default function Createblog({ user: propUser }) {
       saveLocal(newPost, user);
       navigate("/profile");
     } catch (err) {
-      // FIX: Only save local as fallback if API truly fail
-      // But warn user say e go show for this device only until server work
-      const newPost = buildPost(`local-${Date.now()}`, user);
-      saveLocal(newPost, user);
-      alert("Post saved offline - server no reach. E go show for this device only. Try again when network good so e show for all devices.");
-      navigate("/profile");
+      // Only for true network fail, show error - no fake "saved offline" navigate
+      setError("Network fail. Check your data/WiFi and try again.");
     } finally {
       setLoading(false);
     }
@@ -212,7 +263,7 @@ export default function Createblog({ user: propUser }) {
           <label className="block w-full border-2 border-dashed border-gray-300 rounded-xl p-6 text-center cursor-pointer hover:bg-gray-50">
             <p className="text-3xl">📸</p>
             <p className="text-sm font-semibold mt-2">Click to upload image</p>
-            <p className="text-xs text-gray-400">From your phone / gallery</p>
+            <p className="text-xs text-gray-400">From your phone / gallery - auto compressed</p>
             <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
           </label>
         )}
@@ -237,18 +288,21 @@ export default function Createblog({ user: propUser }) {
               ✕ Remove
             </button>
             <p className="text-center text-xs text-gray-400 mt-2">
-              {imageMode === "upload" ? "Uploaded from your device" : "From URL"}
+              {compressing ? "Compressing photo... wait" : imageMode === "upload" ? "Uploaded from your device - compressed ✅" : "From URL"}
             </p>
           </div>
         )}
       </div>
 
+      {error && <p className="bg-red-50 text-red-600 text-sm p-3 rounded-lg font-semibold">{error}</p>}
+      {compressing && <p className="bg-blue-50 text-blue-600 text-sm p-3 rounded-lg">Compressing your photo... no press Post yet</p>}
+
       <button
         type="submit"
-        disabled={loading}
-        className="w-full bg-black text-white py-2 rounded"
+        disabled={loading || compressing}
+        className="w-full bg-black text-white py-2 rounded disabled:opacity-60"
       >
-        {loading ? "Posting..." : "Post"}
+        {compressing ? "Compressing..." : loading ? "Posting..." : "Post"}
       </button>
     </form>
   );
