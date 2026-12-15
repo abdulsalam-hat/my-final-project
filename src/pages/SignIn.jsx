@@ -59,12 +59,24 @@ export default function SignIn({ onLogin }) {
         name: apiUser.name || apiUser.username || name || email.split("@")[0],
         email: cleanEmail,
         avatar: apiUser.avatar || apiUser.profilePic || savedAvatar || "https://i.pravatar.cc/100?img=12",
+        bio: apiUser.bio || "",
         _id: userId, // FIX: save _id
         id: userId,  // FIX: save id too - so both go match
       };
 
+      // FIX 1: Clean old global leak - so previous user deleted list no follow you
+      localStorage.removeItem("deleted_posts");
+      // FIX 2: Remove any old global posts keys wey fit leak
+      localStorage.removeItem("my_posts");
+      localStorage.removeItem("blog_posts");
+      localStorage.removeItem("posts");
+      localStorage.removeItem("all_posts");
+
       localStorage.setItem("token", token);
       localStorage.setItem("blog_user", JSON.stringify(userToSave));
+
+      // FIX 3: Save avatar per-email too, so Profile go see am after refresh
+      if (userToSave.avatar) localStorage.setItem(`avatar_${cleanEmail}`, userToSave.avatar);
 
       if (onLogin) onLogin(userToSave);
       navigate("/profile", { replace: true });

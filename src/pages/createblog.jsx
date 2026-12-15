@@ -8,7 +8,7 @@ export default function Createblog({ user: propUser }) {
   const [tags, setTags] = useState("");
   const [image, setImage] = useState("");
   const [preview, setPreview] = useState("");
-  const [imageMode, setImageMode] = useState("upload"); 
+  const [imageMode, setImageMode] = useState("upload");
   const [imageUrl, setImageUrl] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -39,13 +39,16 @@ export default function Createblog({ user: propUser }) {
     const email = String(user.email).trim().toLowerCase();
     const key = `my_posts_${email}`;
     const localPosts = JSON.parse(localStorage.getItem(key) || "[]");
-    localPosts.unshift(newPost);
-    localStorage.setItem(key, JSON.stringify(localPosts));
-    // Make sure new post no dey inside deleted_posts
+    // No duplicate if same id already dey
+    const filteredOld = localPosts.filter((p) => String(p._id || p.id) !== String(newPost._id || newPost.id));
+    filteredOld.unshift(newPost);
+    localStorage.setItem(key, JSON.stringify(filteredOld));
+    // FIX: Make sure new post no dey inside YOUR OWN deleted list - NOT global
     try {
-      const deleted = JSON.parse(localStorage.getItem("deleted_posts") || "[]");
+      const deletedKey = `deleted_posts_${email}`;
+      const deleted = JSON.parse(localStorage.getItem(deletedKey) || "[]");
       const filtered = deleted.filter((id) => String(id) !== String(newPost._id || newPost.id));
-      localStorage.setItem("deleted_posts", JSON.stringify(filtered));
+      localStorage.setItem(deletedKey, JSON.stringify(filtered));
     } catch {}
   };
 
@@ -87,9 +90,16 @@ export default function Createblog({ user: propUser }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!title.trim() || !description.trim()) return;
     setLoading(true);
     const token = localStorage.getItem("token");
     const user = getUser();
+    if (!token || !user?.email) {
+      alert("Please login first");
+      navigate("/signin");
+      setLoading(false);
+      return;
+    }
     try {
       const res = await fetch(
         "https://field-notes-staging.up.railway.app/api/v1/posts",
@@ -105,18 +115,45 @@ export default function Createblog({ user: propUser }) {
             content: description,
             tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
             image: image || "https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=800",
+            // FIX: Send author too, so backend wey no dey use token go still know owner
+            author: {
+              _id: user._id || user.id,
+              id: user._id || user.id,
+              name: user.name || "You",
+              email: user.email,
+              avatar: user.avatar,
+            },
+            authorEmail: user.email,
+            authorId: user._id || user.id,
+            email: user.email,
           }),
         }
       );
 
       const savedData = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(savedData.message || "Server reject post");
+
       const serverPost = savedData.post || savedData.data || savedData;
-      const newPost = buildPost(serverPost._id || serverPost.id || `local-${Date.now()}`, user);
+      // FIX: If server return full post with author, use am. If not, use our buildPost
+      const newPost = serverPost && serverPost._id
+        ? {
+            ...buildPost(serverPost._id || serverPost.id, user),
+            ...serverPost,
+            _id: serverPost._id || serverPost.id,
+            id: serverPost._id || serverPost.id,
+            author: serverPost.author || buildPost(serverPost._id, user).author,
+            authorEmail: serverPost.author?.email || serverPost.authorEmail || user.email,
+          }
+        : buildPost(`local-${Date.now()}`, user);
+
       saveLocal(newPost, user);
       navigate("/profile");
-    } catch {
+    } catch (err) {
+      // FIX: Only save local as fallback if API truly fail
+      // But warn user say e go show for this device only until server work
       const newPost = buildPost(`local-${Date.now()}`, user);
       saveLocal(newPost, user);
+      alert("Post saved offline - server no reach. E go show for this device only. Try again when network good so e show for all devices.");
       navigate("/profile");
     } finally {
       setLoading(false);

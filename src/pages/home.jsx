@@ -2,9 +2,16 @@ import { useState, useEffect } from "react";
 import Navbar from "../components/navbar";
 import Content from "../components/content";
 
+const API = "https://field-notes-staging.up.railway.app/api/v1";
+
 export default function Home({ user, onLogout }) {
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  // FIX: Only YOUR email for local + deleted
+  const myEmail = String(user?.email || "").trim().toLowerCase();
+  const myPostsKey = `my_posts_${myEmail}`;
+  const deletedKey = `deleted_posts_${myEmail}`;
 
   useEffect(() => {
     const getLocal = (key) => {
@@ -15,43 +22,54 @@ export default function Home({ user, onLogout }) {
     };
 
     const loadLocal = () => {
-      let local = [];
-      // SAME AS PROFILE: read ALL my_posts_* no matter the email/id
-      Object.keys(localStorage).forEach((key) => {
-        if (key.startsWith("my_posts_")) {
-          local = [...local, ...getLocal(key)];
-        }
-      });
-      local = [...local, ...getLocal("my_posts"), ...getLocal("blog_posts"), ...getLocal("posts"), ...getLocal("all_posts")];
-      return local;
+      // FIX: For Home, local fallback na ONLY my own local posts
+      // API go bring everybody else post. No read all my_posts_* again.
+      // If no user login, return [] so we no leak previous user post
+      if (!myEmail) return [];
+      return getLocal(myPostsKey);
     };
 
     const clean = (all) => {
-      const deletedIds = getLocal("deleted_posts");
+      // FIX: deleted list na per-user, not global
+      // If YOU delete your post, e hide for YOU. If another person delete him own, e no hide for you because your deleted list no get am.
+      // But server already no go return deleted post, so this na only for local fallback
+      const deletedIds = myEmail ? getLocal(deletedKey).map(String) : [];
       const seen = new Set();
       return all.filter((p) => {
         const id = String(p._id || p.id);
         if (!id) return false;
-        if (deletedIds.map(String).includes(id)) return false;
+        if (deletedIds.includes(id)) return false;
         if (seen.has(id)) return false;
         seen.add(id);
         return true;
       });
     };
 
-    fetch("https://field-notes-staging.up.railway.app/api/v1/posts")
-      .then((res) => res.json())
-      .then((data) => {
+    const load = async () => {
+      setLoading(true);
+      // Clean old global leak once
+      localStorage.removeItem("deleted_posts");
+      try {
+        const token = localStorage.getItem("token");
+        const res = await fetch(`${API}/posts`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok) throw new Error("fetch failed");
+        const data = await res.json().catch(() => ({}));
         const list = data.data || data.posts || data;
         let api = Array.isArray(list) ? [...list] : [];
-        // Local first, then API - so your posts no go disappear under API posts
-        setPosts(clean([...loadLocal(), ...api]));
-      })
-      .catch(() => {
+        // API first (source of truth for ALL users, all devices), then my local offline posts
+        setPosts(clean([...api, ...loadLocal()]));
+      } catch {
+        // If API fail, show only my local - no leak previous user
         setPosts(clean(loadLocal()));
-      })
-      .finally(() => setLoading(false));
-  }, []);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    load();
+  }, [myEmail]);
 
   const featured = posts[0];
 

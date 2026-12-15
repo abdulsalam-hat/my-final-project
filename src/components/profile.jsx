@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
+const API = "https://field-notes-staging.up.railway.app/api/v1";
+
 export default function Profile({ user, onLogout, onUpdateUser }) {
   const navigate = useNavigate();
   const fileRef = useRef(null);
@@ -9,36 +11,65 @@ export default function Profile({ user, onLogout, onUpdateUser }) {
   const [loading, setLoading] = useState(true);
   const [savingAvatar, setSavingAvatar] = useState(false);
 
+  // FIX: Everything must use YOUR email only
+  const myEmail = String(user?.email || "").trim().toLowerCase();
+  const myId = String(user?._id || user?.id || "");
+  const myPostsKey = `my_posts_${myEmail}`;
+  const deletedKey = `deleted_posts_${myEmail}`;
+
   useEffect(() => {
     if (!user?.email) { setMyPosts([]); setLoading(false); return; }
     const getPosts = (key) => { try { const v = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
 
-    // 1. READ ALL LOCAL POSTS - no matter which email/id dem save am under
-    let localMine = [];
-    Object.keys(localStorage).forEach((key) => {
-      if (key.startsWith("my_posts_")) {
-        localMine = [...localMine, ...getPosts(key)];
+    // Clean old global leak once
+    localStorage.removeItem("deleted_posts");
+
+    const loadMyPosts = async () => {
+      setLoading(true);
+      const deleted = getPosts(deletedKey).map(String);
+
+      // 1. LOCAL: READ ONLY MY OWN KEY - no more reading all my_posts_*
+      const localMine = getPosts(myPostsKey);
+
+      try {
+        // 2. API: Fetch from server so post show for any device
+        const token = localStorage.getItem("token");
+        const res = await fetch(`${API}/posts`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok) throw new Error("fetch failed");
+        const data = await res.json().catch(() => ({}));
+        const serverPosts = Array.isArray(data) ? data : data.posts || data.data || [];
+
+        // 3. Filter server posts to ONLY me - by email OR id
+        const mineFromServer = (Array.isArray(serverPosts) ? serverPosts : []).filter((p) => {
+          const authorEmail = String(p.author?.email || p.authorEmail || p.email || p.user?.email || "").trim().toLowerCase();
+          const authorId = String(p.author?._id || p.author?.id || p.authorId || p.userId || p.user?._id || p.user?.id || "");
+          return (authorEmail && authorEmail === myEmail) || (myId && authorId && authorId === myId);
+        });
+
+        // 4. Merge server + local, remove duplicates, remove deleted
+        const combined = [...mineFromServer, ...localMine];
+        const seen = new Set();
+        const mine = combined.filter((p) => {
+          const id = String(p._id || p.id);
+          if (!id || seen.has(id)) return false;
+          seen.add(id);
+          if (deleted.includes(id)) return false;
+          return true;
+        });
+        setMyPosts(mine);
+      } catch {
+        // If API fail, show only my local
+        const mine = localMine.filter((p) => !deleted.includes(String(p._id || p.id)));
+        setMyPosts(mine);
+      } finally {
+        setLoading(false);
       }
-    });
-    // also old keys
-    localMine = [...localMine, ...getPosts("my_posts"), ...getPosts("blog_posts"), ...getPosts("posts"), ...getPosts("all_posts")];
+    };
 
-    const deleted = getPosts("deleted_posts");
-    const seen = new Set();
-    const mine = localMine.filter((p) => {
-      const id = String(p._id || p.id);
-      if (!id || seen.has(id)) return false;
-      seen.add(id);
-      if (deleted.map(String).includes(id)) return false;
-
-      // If post come from my_posts_* bucket, na YOUR post - no filter am by email again
-      // Only filter the general buckets (blog_posts/posts) by author
-      // So old posts go still show even if you sign in with new email
-      return true;
-    });
-    setMyPosts(mine);
-    setLoading(false);
-  }, [user]);
+    loadMyPosts();
+  }, [user?.email, myEmail, myId]);
 
   const handleAvatarChange = (e) => {
     const file = e.target.files?.[0];
@@ -49,6 +80,11 @@ export default function Profile({ user, onLogout, onUpdateUser }) {
       setSavingAvatar(true);
       const updatedUser = { ...user, avatar: newAvatar };
       localStorage.setItem(`avatar_${user.email}`, newAvatar);
+      // Also keep blog_user in sync so avatar no disappear after refresh
+      try {
+        const stored = JSON.parse(localStorage.getItem("blog_user") || "null");
+        if (stored) localStorage.setItem("blog_user", JSON.stringify({ ...stored, avatar: newAvatar }));
+      } catch {}
       if (onUpdateUser) onUpdateUser(updatedUser);
       setSavingAvatar(false);
     };
@@ -57,11 +93,30 @@ export default function Profile({ user, onLogout, onUpdateUser }) {
   };
 
   const handleLogout = () => { if (onLogout) onLogout(); navigate("/signin"); };
-  const handleDelete = (id) => {
+
+  const handleDelete = async (id) => {
     if (!window.confirm("Delete this post?")) return;
-    const deleted = JSON.parse(localStorage.getItem("deleted_posts") || "[]");
     const idStr = String(id);
-    if (!deleted.map(String).includes(idStr)) localStorage.setItem("deleted_posts", JSON.stringify([...deleted, idStr]));
+
+    // FIX: deleted list now per-user, not global
+    const deleted = JSON.parse(localStorage.getItem(deletedKey) || "[]");
+    if (!deleted.map(String).includes(idStr)) localStorage.setItem(deletedKey, JSON.stringify([...deleted, idStr]));
+
+    // FIX: Remove from MY OWN local storage only
+    const mine = JSON.parse(localStorage.getItem(myPostsKey) || "[]");
+    localStorage.setItem(myPostsKey, JSON.stringify(mine.filter((p) => String(p._id || p.id) !== idStr)));
+
+    // FIX: Delete from API too, so e delete for all devices
+    try {
+      const token = localStorage.getItem("token");
+      if (token && !idStr.startsWith("local-")) {
+        await fetch(`${API}/posts/${idStr}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      }
+    } catch {}
+
     setMyPosts((prev) => prev.filter((p) => String(p._id || p.id) !== idStr));
   };
 
