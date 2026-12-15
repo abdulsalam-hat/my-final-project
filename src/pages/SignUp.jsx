@@ -33,7 +33,7 @@ export default function Signup({ onLogin }) {
       console.log(data);
 
       if (!res.ok) {
-        // If email don exist before, no create new empty account - tell am to login
+       
         const msg = data.message || data.error || "Signup failed";
         if (msg.toLowerCase().includes("exist") || msg.toLowerCase().includes("already") || msg.toLowerCase().includes("taken")) {
           return setError("This email already get account. Please Login instead - your old posts still dey.");
@@ -47,7 +47,7 @@ export default function Signup({ onLogin }) {
         return;
       }
 
-      // Build user object - same as SignIn
+      
       const apiUser = data.user || data.data?.user || {};
       const userId = apiUser._id || apiUser.id;
       const finalEmail = apiUser.email ? apiUser.email.trim().toLowerCase() : cleanEmail;
@@ -58,11 +58,11 @@ export default function Signup({ onLogin }) {
         email: finalEmail,
         avatar: apiUser.avatar || apiUser.profilePic || savedAvatar || "https://i.pravatar.cc/100?img=12",
         bio: apiUser.bio || "",
-        _id: userId, // FIX: save _id
-        id: userId,  // FIX: save id too
+        _id: userId, 
+        id: userId,  
       };
 
-      // FIX 1: Clean old global leak - so previous user data no follow new user
+      
       localStorage.removeItem("deleted_posts");
       localStorage.removeItem("my_posts");
       localStorage.removeItem("blog_posts");
@@ -71,16 +71,16 @@ export default function Signup({ onLogin }) {
 
       localStorage.setItem("token", token);
 
-      // FIX 2: Save avatar per-email too, so Profile go see am after refresh
+      
       if (userToSave.avatar) localStorage.setItem(`avatar_${finalEmail}`, userToSave.avatar);
 
-      // ✅ MUST match App.jsx key: "blog_user"
+      
       localStorage.setItem("blog_user", JSON.stringify(userToSave));
 
-      // ✅ Tell App.jsx we are logged in
+      
       if (onLogin) onLogin(userToSave);
 
-      // ✅ Go to profile, not /create
+     
       navigate("/profile", { replace: true });
     } catch (err) {
       console.error("Signup error:", err);

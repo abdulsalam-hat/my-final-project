@@ -14,7 +14,7 @@ function ScrollToTop() {
   return null;
 }
 
-// Make email always same - no Capital / space wahala
+
 const normalizeUser = (u) => {
   if (!u) return u;
   const email = u.email ? String(u.email).trim().toLowerCase() : u.email;
@@ -57,8 +57,7 @@ export default function App() {
     setUser(null);
     localStorage.removeItem("blog_user");
     localStorage.removeItem("token");
-    // IMPORTANT: We NO dey delete my_posts_* or deleted_posts here
-    // So your posts go still dey when you login again
+    
   };
 
   const updateUser = (updatedUser) => {

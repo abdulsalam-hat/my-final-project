@@ -11,7 +11,7 @@ export default function Profile({ user, onLogout, onUpdateUser }) {
   const [loading, setLoading] = useState(true);
   const [savingAvatar, setSavingAvatar] = useState(false);
 
-  // FIX: Everything must use YOUR email only
+  
   const myEmail = String(user?.email || "").trim().toLowerCase();
   const myId = String(user?._id || user?.id || "");
   const myPostsKey = `my_posts_${myEmail}`;
@@ -21,18 +21,18 @@ export default function Profile({ user, onLogout, onUpdateUser }) {
     if (!user?.email) { setMyPosts([]); setLoading(false); return; }
     const getPosts = (key) => { try { const v = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
 
-    // Clean old global leak once
+    
     localStorage.removeItem("deleted_posts");
 
     const loadMyPosts = async () => {
       setLoading(true);
       const deleted = getPosts(deletedKey).map(String);
 
-      // 1. LOCAL: READ ONLY MY OWN KEY - no more reading all my_posts_*
+     
       const localMine = getPosts(myPostsKey);
 
       try {
-        // 2. API: Fetch from server so post show for any device
+       
         const token = localStorage.getItem("token");
         const res = await fetch(`${API}/posts`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -41,7 +41,7 @@ export default function Profile({ user, onLogout, onUpdateUser }) {
         const data = await res.json().catch(() => ({}));
         const serverPosts = Array.isArray(data) ? data : data.posts || data.data || [];
 
-        // 3. Filter server posts to ONLY me - by email OR id
+        
         const mineFromServer = (Array.isArray(serverPosts) ? serverPosts : []).filter((p) => {
           const authorEmail = String(p.author?.email || p.authorEmail || p.email || p.user?.email || "").trim().toLowerCase();
           const authorId = String(p.author?._id || p.author?.id || p.authorId || p.userId || p.user?._id || p.user?.id || "");
@@ -80,7 +80,7 @@ export default function Profile({ user, onLogout, onUpdateUser }) {
       setSavingAvatar(true);
       const updatedUser = { ...user, avatar: newAvatar };
       localStorage.setItem(`avatar_${user.email}`, newAvatar);
-      // Also keep blog_user in sync so avatar no disappear after refresh
+      
       try {
         const stored = JSON.parse(localStorage.getItem("blog_user") || "null");
         if (stored) localStorage.setItem("blog_user", JSON.stringify({ ...stored, avatar: newAvatar }));
@@ -98,15 +98,15 @@ export default function Profile({ user, onLogout, onUpdateUser }) {
     if (!window.confirm("Delete this post?")) return;
     const idStr = String(id);
 
-    // FIX: deleted list now per-user, not global
+    
     const deleted = JSON.parse(localStorage.getItem(deletedKey) || "[]");
     if (!deleted.map(String).includes(idStr)) localStorage.setItem(deletedKey, JSON.stringify([...deleted, idStr]));
 
-    // FIX: Remove from MY OWN local storage only
+    
     const mine = JSON.parse(localStorage.getItem(myPostsKey) || "[]");
     localStorage.setItem(myPostsKey, JSON.stringify(mine.filter((p) => String(p._id || p.id) !== idStr)));
 
-    // FIX: Delete from API too, so e delete for all devices
+    
     try {
       const token = localStorage.getItem("token");
       if (token && !idStr.startsWith("local-")) {

@@ -14,7 +14,6 @@ export default function Createblog({ user: propUser }) {
   const [error, setError] = useState("");
   const [compressing, setCompressing] = useState(false);
 
-  // FIX FOR PHONE: Compress any phone photo to max 800px / ~200KB before sending
   const compressImage = (file) => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -82,15 +81,20 @@ export default function Createblog({ user: propUser }) {
     const email = String(user.email).trim().toLowerCase();
     const key = `my_posts_${email}`;
     const localPosts = JSON.parse(localStorage.getItem(key) || "[]");
-    // No duplicate if same id already dey
+    
+
     const filteredOld = localPosts.filter((p) => String(p._id || p.id) !== String(newPost._id || newPost.id));
+
     filteredOld.unshift(newPost);
+
     localStorage.setItem(key, JSON.stringify(filteredOld));
-    // FIX: Make sure new post no dey inside YOUR OWN deleted list - NOT global
     try {
       const deletedKey = `deleted_posts_${email}`;
+
       const deleted = JSON.parse(localStorage.getItem(deletedKey) || "[]");
+
       const filtered = deleted.filter((id) => String(id) !== String(newPost._id || newPost.id));
+      
       localStorage.setItem(deletedKey, JSON.stringify(filtered));
     } catch {}
   };
@@ -100,24 +104,18 @@ export default function Createblog({ user: propUser }) {
     try {
       const u = JSON.parse(localStorage.getItem("blog_user") || "{}");
       if (u.email) u.email = String(u.email).trim().toLowerCase();
+
       return u;
     } catch { return {}; }
+
   };
 
   const buildPost = (id, user) => {
     const finalImage = image || "https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=800";
     const userId = user._id || user.id;
-    return {
-      _id: id,
-      id: id,
-      title,
-      description,
-      content: description,
-      tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
+    return {_id: id,id: id,title,description,content: description,tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
       image: finalImage,
-      // Save author in ALL formats so Profile go match anyhow
-      author: {
-        _id: userId,
+      author: {_id: userId,
         id: userId,
         name: user.name || "You",
         email: user.email,
@@ -136,7 +134,7 @@ export default function Createblog({ user: propUser }) {
     setError("");
     if (!title.trim() || !description.trim()) return;
     if (compressing) {
-      setError("Wait, photo still dey compress...");
+      setError("Wait, photo is still compressing...");
       return;
     }
     setLoading(true);
@@ -163,7 +161,6 @@ export default function Createblog({ user: propUser }) {
             content: description,
             tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
             image: image || "https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=800",
-            // FIX: Send author too, so backend wey no dey use token go still know owner
             author: {
               _id: user._id || user.id,
               id: user._id || user.id,
@@ -179,9 +176,6 @@ export default function Createblog({ user: propUser }) {
       );
 
       const savedData = await res.json().catch(() => ({}));
-      // FIX FOR PHONE: No hide server error as "offline" again
-      // Before: e dey save local and navigate, you think e work but laptop no see am
-      // Now: e show real error, you fit retry
       if (!res.ok) {
         setError("Server say: " + (savedData.message || savedData.error || "Try smaller photo / login again"));
         setLoading(false);
@@ -189,7 +183,6 @@ export default function Createblog({ user: propUser }) {
       }
 
       const serverPost = savedData.post || savedData.data || savedData;
-      // FIX: If server return full post with author, use am. If not, use our buildPost
       const newPost = serverPost && serverPost._id
         ? {
             ...buildPost(serverPost._id || serverPost.id, user),
@@ -204,7 +197,6 @@ export default function Createblog({ user: propUser }) {
       saveLocal(newPost, user);
       navigate("/profile");
     } catch (err) {
-      // Only for true network fail, show error - no fake "saved offline" navigate
       setError("Network fail. Check your data/WiFi and try again.");
     } finally {
       setLoading(false);

@@ -52,7 +52,6 @@ export default function SignIn({ onLogin }) {
       const cleanEmail = (apiUser.email || email.trim().toLowerCase()).trim().toLowerCase();
       const userId = apiUser._id || apiUser.id;
 
-      // Keep old avatar if API no return new one, so your picture no go reset
       const savedAvatar = localStorage.getItem(`avatar_${cleanEmail}`);
 
       const userToSave = {
@@ -60,13 +59,12 @@ export default function SignIn({ onLogin }) {
         email: cleanEmail,
         avatar: apiUser.avatar || apiUser.profilePic || savedAvatar || "https://i.pravatar.cc/100?img=12",
         bio: apiUser.bio || "",
-        _id: userId, // FIX: save _id
-        id: userId,  // FIX: save id too - so both go match
+        _id: userId, 
+        id: userId,  
       };
 
-      // FIX 1: Clean old global leak - so previous user deleted list no follow you
       localStorage.removeItem("deleted_posts");
-      // FIX 2: Remove any old global posts keys wey fit leak
+      
       localStorage.removeItem("my_posts");
       localStorage.removeItem("blog_posts");
       localStorage.removeItem("posts");
@@ -75,7 +73,7 @@ export default function SignIn({ onLogin }) {
       localStorage.setItem("token", token);
       localStorage.setItem("blog_user", JSON.stringify(userToSave));
 
-      // FIX 3: Save avatar per-email too, so Profile go see am after refresh
+   
       if (userToSave.avatar) localStorage.setItem(`avatar_${cleanEmail}`, userToSave.avatar);
 
       if (onLogin) onLogin(userToSave);
