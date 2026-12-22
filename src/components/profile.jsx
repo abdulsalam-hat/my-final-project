@@ -439,7 +439,7 @@ export default function Profile({ user, onLogout, onUpdateUser }) {
                   className="group bg-white border border-[#e9e4db] overflow-hidden cursor-pointer hover:-translate-y-1 hover:shadow-xl transition-all duration-500"
                 >
 
-                  <div className="relative overflow-hidden aspect-[16/10] bg-[#eee9df]">
+                  <div className="relative overflow-hidden `aspect-[16/10]` bg-[#eee9df]">
 
                     {post.image || post.imageUrl || post.coverImage ? (
                       <img
