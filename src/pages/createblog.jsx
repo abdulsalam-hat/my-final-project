@@ -393,7 +393,7 @@ export default function Createblog({ user: propUser }) {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Start writing your thoughts, experiences and ideas..."
-              className={`${inputStyle} min-h-[240px] sm:min-h-[320px] resize-y leading-7`}
+              className={`${inputStyle} min-h-240px sm:min-h-320px resize-y leading-7`}
               required
             />
 
