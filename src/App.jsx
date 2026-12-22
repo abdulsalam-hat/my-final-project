@@ -7,6 +7,7 @@ import Signin from "./pages/SignIn";
 import Profile from "./components/profile";
 import Header from "./components/header";
 import BlogDetail from "./pages/BlogDetail";
+import Footer from "./components/footer";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -88,6 +89,7 @@ export default function App() {
         <Route path="/signin" element={user ? <Navigate to="/profile" replace /> : <Signin onLogin={login} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <Footer/>
     </BrowserRouter>
   );
 }
