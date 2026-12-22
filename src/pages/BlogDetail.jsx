@@ -330,7 +330,7 @@ export default function BlogDetail({ user }) {
     <main className="min-h-screen bg-[#f8f6f1] text-[#292721]">
 
       {/* Reading progress */}
-      <div className="fixed top-0 left-0 right-0 h-1 bg-[#e9e4db] `z-[100]`">
+      <div className="fixed top-0 left-0 right-0 h-1 bg-[#e9e4db] z-[100]">
         <div
           className="h-full bg-[#b18b54] transition-[width] duration-100"
           style={{ width: `${progress}%` }}
@@ -413,7 +413,7 @@ export default function BlogDetail({ user }) {
 
         {/* Cover image */}
         {(post.image || post.imageUrl || post.coverImage) && (
-          <div className="w-full `aspect-[16/9]` overflow-hidden mb-12 bg-[#eee9df]">
+          <div className="w-full aspect-[16/9] overflow-hidden mb-12 bg-[#eee9df]">
             <img
               src={post.image || post.imageUrl || post.coverImage}
               alt={post.title}
@@ -425,7 +425,7 @@ export default function BlogDetail({ user }) {
         {/* Article body */}
         <div className="max-w-3xl mx-auto">
 
-          <div className="font-serif text-lg sm:text-xl `leading-[2]` text-[#464139] whitespace-pre-wrap `break-words`">
+          <div className="font-serif text-lg sm:text-xl leading-[2] text-[#464139] whitespace-pre-wrap break-words">
             {post.content || post.description || "No article content available."}
           </div>
 

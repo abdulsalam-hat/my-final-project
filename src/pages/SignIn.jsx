@@ -110,7 +110,7 @@ export default function SignIn({ onLogin }) {
       <div className="relative w-full max-w-6xl grid md:grid-cols-2 bg-white rounded-2xl overflow-hidden shadow-[0_20px_70px_rgba(41,39,33,0.08)] border border-[#E9E3D9]">
 
         {/* Left panel */}
-        <section className="hidden md:flex flex-col justify-between bg-[#292721] text-[#FAF9F6] p-12 lg:p-16 `min-h-[650px]`">
+        <section className="hidden md:flex flex-col justify-between bg-[#292721] text-[#FAF9F6] p-12 lg:p-16 min-h-[650px]">
 
           <Link to="/" className="flex items-center gap-3 w-fit">
             <span className="w-10 h-10 rounded-full border border-[#A88752] flex items-center justify-center font-serif text-xl text-[#C7AA79]">

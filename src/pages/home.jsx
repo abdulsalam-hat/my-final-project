@@ -134,7 +134,7 @@ export default function Home({ user }) {
         {/* Featured Blog */}
         {!loading && featured && (
           <div
-            className="group relative rounded-2xl overflow-hidden h-380px md:h-440px cursor-pointer shadow-md mb-6 transition-all duration-500 hover:shadow-2xl hover:-translate-y-1"
+            className="group relative rounded-2xl overflow-hidden h-[380px] md:h-[440px] cursor-pointer shadow-md mb-6 transition-all duration-500 hover:shadow-2xl hover:-translate-y-1"
             onClick={() => {
               window.location.href = `/post/${encodeURIComponent(featured._id)}`;
             }}

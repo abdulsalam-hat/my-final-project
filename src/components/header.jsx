@@ -29,7 +29,7 @@ export default function Header({ user, onLogout }) {
     <header className="sticky top-0 z-50 w-full bg-[#faf9f6]/95 backdrop-blur-xl border-b border-[#e8e2d8]">
       <div className="max-w-7xl mx-auto px-5 md:px-8">
 
-        <div className="`h-[76px]` flex items-center justify-between">
+        <div className="h-[76px] flex items-center justify-between">
 
           {/* Brand */}
           <Link
@@ -84,7 +84,7 @@ export default function Header({ user, onLogout }) {
                     className="w-9 h-9 rounded-full object-cover border border-[#ded8ce]"
                   />
 
-                  <span className="text-xs font-medium text-[#292721] `max-w-[120px]` truncate">
+                  <span className="text-xs font-medium text-[#292721] max-w-[120px] truncate">
                     {user.name || "Writer"}
                   </span>
                 </div>
@@ -124,12 +124,12 @@ export default function Header({ user, onLogout }) {
           >
             <span
               className={`w-5 h-px bg-[#292721] transition-all ${
-                menuOpen ? "`translate-y-[4px]` rotate-45" : ""
+                menuOpen ? "translate-y-[4px] rotate-45" : ""
               }`}
             />
             <span
               className={`w-5 h-px bg-[#292721] transition-all ${
-                menuOpen ? "`-translate-y-[3px]` -rotate-45" : ""
+                menuOpen ? "-translate-y-[3px] -rotate-45" : ""
               }`}
             />
           </button>
