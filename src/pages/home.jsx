@@ -155,7 +155,7 @@ export default function Home({ user }) {
     <main className="min-h-screen w-full overflow-x-hidden bg-[#f8f6f1] text-[#28251f]">
 
       {/* Minimal editorial introduction */}
-      <section className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-14 pt-12 md:pt-20 pb-10">
+      <section className="mx-auto `max-w-[1440px]` px-5 sm:px-8 lg:px-14 pt-12 md:pt-20 pb-10">
 
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#ded8ce] pb-9">
 
@@ -193,11 +193,11 @@ export default function Home({ user }) {
 
       {/* Featured article */}
       {loading ? (
-        <section className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-14">
-          <div className="h-[360px] md:h-[480px] bg-[#eae5dc] animate-pulse rounded-sm" />
+        <section className="mx-auto `max-w-[1440px]` px-5 sm:px-8 lg:px-14">
+          <div className="`h-[360px]` `md:h-[480px]` bg-[#eae5dc] animate-pulse rounded-sm" />
         </section>
       ) : featured ? (
-        <section className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-14 pb-12">
+        <section className="mx-auto `max-w-[1440px]` px-5 sm:px-8 lg:px-14 pb-12">
 
           <div
             onClick={() => openPost(featured)}
@@ -206,7 +206,7 @@ export default function Home({ user }) {
             }}
             role="link"
             tabIndex={0}
-            className="group relative h-[380px] sm:h-[430px] lg:h-[500px] overflow-hidden cursor-pointer bg-[#292721]"
+            className="group relative `h-[380px]` `sm:h-[430px]` `lg:h-[500px]` overflow-hidden cursor-pointer bg-[#292721]"
           >
 
             <img
@@ -215,7 +215,7 @@ export default function Home({ user }) {
               className="absolute inset-0 w-full h-full object-cover opacity-75 transition-transform duration-1000 group-hover:scale-105"
             />
 
-            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-black/5" />
+            <div className="absolute inset-0 `bg-gradient-to-t` from-black/90 via-black/25 to-black/5" />
 
             <div className="absolute top-6 left-6 md:top-9 md:left-10">
               <span className="border border-white/50 text-white px-4 py-2 text-[9px] tracking-[0.25em] uppercase backdrop-blur-sm">
@@ -254,7 +254,7 @@ export default function Home({ user }) {
 
         </section>
       ) : (
-        <section className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-14 pb-12">
+        <section className="mx-auto `max-w-[1440px]` px-5 sm:px-8 lg:px-14 pb-12">
           <div className="bg-[#eee9df] px-6 py-20 text-center">
             <p className="font-serif text-3xl">Your next story starts here.</p>
             <p className="text-sm text-[#777168] mt-3">
@@ -271,7 +271,7 @@ export default function Home({ user }) {
       )}
 
       {/* Journal */}
-      <section className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-14 pb-20">
+      <section className="mx-auto `max-w-[1440px]` px-5 sm:px-8 lg:px-14 pb-20">
 
         <Navbar posts={posts} />
 
