@@ -101,7 +101,7 @@ export default function BlogCard({ post, onDelete }) {
     >
 
       {/* Image */}
-      <div className="relative aspect-[4/3] overflow-hidden bg-[#eeeae2]">
+      <div className="relative `aspect-[4/3]` overflow-hidden bg-[#eeeae2]">
 
         <img
           src={image}
@@ -110,7 +110,7 @@ export default function BlogCard({ post, onDelete }) {
           className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
         />
 
-        <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent opacity-60" />
+        <div className="absolute inset-0 `bg-gradient-to-t` from-black/30 via-transparent to-transparent opacity-60" />
 
         {/* Category */}
         <span className="absolute top-4 left-4 bg-[#faf9f6]/95 backdrop-blur-sm text-[#625e57] px-3 py-1.5 text-[9px] uppercase tracking-[0.18em] font-semibold">
@@ -152,7 +152,7 @@ export default function BlogCard({ post, onDelete }) {
         </div>
 
         {/* Title */}
-        <h2 className="font-serif text-[23px] leading-[1.25] text-[#292721] mt-4 transition-colors duration-300 group-hover:text-[#a88752] line-clamp-2">
+        <h2 className="font-serif text-[23px] `leading-[1.25]` text-[#292721] mt-4 transition-colors duration-300 group-hover:text-[#a88752] line-clamp-2">
           {title}
         </h2>
 

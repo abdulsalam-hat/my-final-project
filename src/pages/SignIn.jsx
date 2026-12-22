@@ -1,24 +1,27 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 export default function SignIn({ onLogin }) {
   const navigate = useNavigate();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [msg, setMsg] = useState("");
   const [name, setName] = useState("");
+  const [msg, setMsg] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setMsg("");
 
     if (!email.trim() || !password) {
-      setMsg("Please fill email and password");
+      setMsg("Please enter your email and password.");
       return;
     }
 
     setLoading(true);
+
     try {
       const res = await fetch(
         "https://field-notes-staging.up.railway.app/api/v1/auth/login",
@@ -32,54 +35,65 @@ export default function SignIn({ onLogin }) {
             email: email.trim().toLowerCase(),
             password,
           }),
-        },
+        }
       );
 
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setMsg(data.message || data.error || "Invalid email or password");
+        setMsg(data.message || data.error || "Invalid email or password.");
         return;
       }
 
-      const token = data.token || data.accessToken || data.data?.token;
+      const token =
+        data.token || data.accessToken || data.data?.token;
+
       if (!token) {
-        setMsg("Login worked but no token returned from API");
+        setMsg("Login successful, but no authentication token was returned.");
         return;
       }
 
       const apiUser = data.user || data.data?.user || {};
-      const cleanEmail = (apiUser.email || email.trim().toLowerCase()).trim().toLowerCase();
-      const userId = apiUser._id || apiUser.id;
+      const cleanEmail = (
+        apiUser.email || email.trim().toLowerCase()
+      ).trim().toLowerCase();
 
+      const userId = apiUser._id || apiUser.id;
       const savedAvatar = localStorage.getItem(`avatar_${cleanEmail}`);
 
       const userToSave = {
-        name: apiUser.name || apiUser.username || name || email.split("@")[0],
+        name:
+          apiUser.name ||
+          apiUser.username ||
+          name.trim() ||
+          cleanEmail.split("@")[0],
         email: cleanEmail,
-        avatar: apiUser.avatar || apiUser.profilePic || savedAvatar || "https://i.pravatar.cc/100?img=12",
+        avatar:
+          apiUser.avatar ||
+          apiUser.profilePic ||
+          savedAvatar ||
+          "https://i.pravatar.cc/100?img=12",
         bio: apiUser.bio || "",
-        _id: userId, 
-        id: userId,  
+        _id: userId,
+        id: userId,
       };
-
-      localStorage.removeItem("deleted_posts");
-      
-      localStorage.removeItem("my_posts");
-      localStorage.removeItem("blog_posts");
-      localStorage.removeItem("posts");
-      localStorage.removeItem("all_posts");
 
       localStorage.setItem("token", token);
       localStorage.setItem("blog_user", JSON.stringify(userToSave));
 
-   
-      if (userToSave.avatar) localStorage.setItem(`avatar_${cleanEmail}`, userToSave.avatar);
+      if (userToSave.avatar) {
+        localStorage.setItem(
+          `avatar_${cleanEmail}`,
+          userToSave.avatar
+        );
+      }
 
       if (onLogin) onLogin(userToSave);
+
       navigate("/profile", { replace: true });
+
     } catch (err) {
-      setMsg("Network error. Check your internet and try again");
+      setMsg("Network error. Check your internet and try again.");
       console.error(err);
     } finally {
       setLoading(false);
@@ -87,69 +101,208 @@ export default function SignIn({ onLogin }) {
   };
 
   return (
-    <div
-      style={{minHeight: "100vh",display: "flex",justifyContent: "center",alignItems: "center",background: "#f2f2f2",padding: 16,
-      }}
-    >
-      <form
-        onSubmit={handleLogin}
-        style={{background: "white",width: "100%",maxWidth: 380,padding: 22,borderRadius: 12,boxShadow: "0 2px 10px rgba(0,0,0,0.1)",
-        }}
-      >
-        <h2 style={{ textAlign: "center", margin: 0 }}>Sign In</h2>
-        <p style={{ textAlign: "center", color: "#666", fontSize: 13 }}>
-          Welcome back to Field Notes
-        </p>
+    <main className="min-h-screen bg-[#FAF9F6] flex items-center justify-center px-5 py-12 relative overflow-hidden">
 
-        <p
-          style={{fontSize: 13,fontWeight: "bold",  marginBottom: 4,marginTop: 18, }}
-        >
-          Name
-        </p>
-        <input type="text"value={name}onChange={(e) => setName(e.target.value)}placeholder="Enter your name"style={{width: "100%",padding: 10,borderRadius: 8,border: "1px solid #ccc",boxSizing: "border-box",
-          }}
-        />
+      {/* Background decoration */}
+      <div className="absolute -top-32 -right-32 w-80 h-80 rounded-full bg-[#EDE5D8]/50 blur-3xl" />
+      <div className="absolute -bottom-32 -left-32 w-80 h-80 rounded-full bg-[#EDE5D8]/40 blur-3xl" />
 
-        <p
-          style={{fontSize: 13,fontWeight: "bold",marginBottom: 4,marginTop: 14,
-          }}
-        >
-          Email
-        </p>
-        <input type="email"value={email}onChange={(e) => setEmail(e.target.value)}placeholder="Enter your email" style={{width: "100%",padding: 10,borderRadius: 8,border: "1px solid #ccc",boxSizing: "border-box",
-          }}
-        />
+      <div className="relative w-full max-w-6xl grid md:grid-cols-2 bg-white rounded-2xl overflow-hidden shadow-[0_20px_70px_rgba(41,39,33,0.08)] border border-[#E9E3D9]">
 
-        <p
-          style={{ fontSize: 13, fontWeight: "bold", marginBottom: 4, marginTop: 14,
-          }}
-        >
-          Password
-        </p>
-        <input type="password"value={password}onChange={(e) => setPassword(e.target.value)}placeholder="Enter password" style={{ width: "100%", padding: 10,borderRadius: 8, border: "1px solid #ccc",boxSizing: "border-box",
-          }}
-        />
+        {/* Left panel */}
+        <section className="hidden md:flex flex-col justify-between bg-[#292721] text-[#FAF9F6] p-12 lg:p-16 `min-h-[650px]`">
 
-        {msg && (
-          <p
-            style={{
-              color: "red",fontSize: 13,background: "#ffecec",padding:8,borderRadius: 6,
-            }}
-          >
-            {msg}
+          <Link to="/" className="flex items-center gap-3 w-fit">
+            <span className="w-10 h-10 rounded-full border border-[#A88752] flex items-center justify-center font-serif text-xl text-[#C7AA79]">
+              F
+            </span>
+
+            <span className="font-serif text-2xl tracking-wide">
+              Field Notes
+            </span>
+          </Link>
+
+          <div className="max-w-md">
+            <span className="text-[#C7AA79] uppercase tracking-[0.3em] text-xs">
+              A space for ideas
+            </span>
+
+            <h1 className="font-serif text-5xl lg:text-6xl leading-[1.12] mt-6">
+              Every story begins with a thought.
+            </h1>
+
+            <p className="text-[#C8C3B9] leading-8 mt-7 text-sm lg:text-base">
+              Return to a place where creativity meets expression.
+              Discover fresh perspectives, share your ideas and
+              continue your writing journey.
+            </p>
+
+            <div className="w-16 h-px bg-[#A88752] mt-10" />
+
+            <p className="text-[#C8C3B9] text-sm mt-5 italic font-serif">
+              Read. Reflect. Create.
+            </p>
+          </div>
+
+          <p className="text-xs text-[#89847C]">
+            © {new Date().getFullYear()} Field Notes. All rights reserved.
           </p>
-        )}
+        </section>
 
-        <button type="submit" disabled={loading} style={{width: "100%",padding: 12,marginTop: 18,  background: "black",color: "white",border: "none",borderRadius: 8,fontWeight: "bold",cursor: "pointer",opacity: loading ? 0.6 : 1,
-          }}
-        >
-          {loading ? "Please wait..." : "Login"}
-        </button>
+        {/* Login form */}
+        <section className="flex items-center justify-center px-6 py-12 sm:px-12 lg:px-16">
 
-        <p style={{ textAlign: "center", fontSize: 13, marginTop: 12 }}>
-          No account? <a href="/signup">Sign up</a>
-        </p>
-      </form>
-    </div>
+          <div className="w-full max-w-md">
+
+            <Link
+              to="/"
+              className="md:hidden flex items-center gap-3 mb-12"
+            >
+              <span className="w-10 h-10 rounded-full bg-[#292721] text-[#C7AA79] flex items-center justify-center font-serif text-xl">
+                F
+              </span>
+
+              <span className="font-serif text-2xl text-[#292721]">
+                Field Notes
+              </span>
+            </Link>
+
+            <div className="mb-10">
+              <span className="text-[#A88752] uppercase tracking-[0.25em] text-xs font-semibold">
+                Welcome back
+              </span>
+
+              <h2 className="font-serif text-4xl text-[#292721] mt-4">
+                Sign in.
+              </h2>
+
+              <p className="text-[#89847C] text-sm mt-3 leading-6">
+                Pick up where your ideas left off.
+                Your next great story awaits.
+              </p>
+            </div>
+
+            <form onSubmit={handleLogin} className="space-y-6">
+
+              {/* Name */}
+              <div>
+                <label className="block text-sm font-medium text-[#292721] mb-2">
+                  Your name (optional)
+                </label>
+
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Enter your name"
+                  autoComplete="name"
+                  className="w-full px-4 py-3.5 rounded-lg border border-[#E9E3D9] bg-[#FAF9F6] text-[#292721] placeholder:text-[#B1ABA1] outline-none transition-all focus:border-[#A88752] focus:ring-2 focus:ring-[#A88752]/10"
+                />
+              </div>
+
+              {/* Email */}
+              <div>
+                <label className="block text-sm font-medium text-[#292721] mb-2">
+                  Email address
+                </label>
+
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  autoComplete="email"
+                  required
+                  className="w-full px-4 py-3.5 rounded-lg border border-[#E9E3D9] bg-[#FAF9F6] text-[#292721] placeholder:text-[#B1ABA1] outline-none transition-all focus:border-[#A88752] focus:ring-2 focus:ring-[#A88752]/10"
+                />
+              </div>
+
+              {/* Password */}
+              <div>
+                <label className="block text-sm font-medium text-[#292721] mb-2">
+                  Password
+                </label>
+
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    autoComplete="current-password"
+                    required
+                    className="w-full px-4 py-3.5 pr-20 rounded-lg border border-[#E9E3D9] bg-[#FAF9F6] text-[#292721] placeholder:text-[#B1ABA1] outline-none transition-all focus:border-[#A88752] focus:ring-2 focus:ring-[#A88752]/10"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-medium text-[#A88752] hover:text-[#292721] transition"
+                  >
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
+              </div>
+
+              {/* Error */}
+              {msg && (
+                <div
+                  role="alert"
+                  className="bg-red-50 border border-red-100 text-red-700 text-sm p-4 rounded-lg"
+                >
+                  {msg}
+                </div>
+              )}
+
+              {/* Submit */}
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full flex items-center justify-center gap-3 bg-[#292721] hover:bg-[#A88752] text-white py-4 rounded-lg font-medium tracking-wide transition-all duration-300 disabled:opacity-60 disabled:cursor-not-allowed shadow-lg shadow-[#292721]/10"
+              >
+                {loading ? (
+                  <>
+                    <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    Signing you in...
+                  </>
+                ) : (
+                  <>
+                    Sign in to your account
+                    <span>→</span>
+                  </>
+                )}
+              </button>
+
+            </form>
+
+            <div className="flex items-center gap-4 my-8">
+              <div className="flex-1 h-px bg-[#E9E3D9]" />
+              <span className="text-xs text-[#A9A398]">
+                NEW TO FIELD NOTES?
+              </span>
+              <div className="flex-1 h-px bg-[#E9E3D9]" />
+            </div>
+
+            <p className="text-center text-sm text-[#89847C]">
+              Don't have an account?{" "}
+              <Link
+                to="/signup"
+                className="text-[#A88752] font-semibold hover:text-[#292721] transition-colors"
+              >
+                Create an account
+              </Link>
+            </p>
+
+            <Link
+              to="/"
+              className="block text-center text-xs text-[#A9A398] hover:text-[#A88752] mt-8 transition-colors"
+            >
+              ← Back to homepage
+            </Link>
+
+          </div>
+        </section>
+      </div>
+    </main>
   );
 }
