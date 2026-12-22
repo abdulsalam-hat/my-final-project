@@ -1,3 +1,4 @@
+
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -6,161 +7,503 @@ const API = "https://field-notes-staging.up.railway.app/api/v1";
 export default function Profile({ user, onLogout, onUpdateUser }) {
   const navigate = useNavigate();
   const fileRef = useRef(null);
-  const avatar = user?.avatar || "https://i.pravatar.cc/150";
+
   const [myPosts, setMyPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [savingAvatar, setSavingAvatar] = useState(false);
 
-  
   const myEmail = String(user?.email || "").trim().toLowerCase();
   const myId = String(user?._id || user?.id || "");
+
   const myPostsKey = `my_posts_${myEmail}`;
   const deletedKey = `deleted_posts_${myEmail}`;
 
-  useEffect(() => {
-    if (!user?.email) { setMyPosts([]); setLoading(false); return; }
-    const getPosts = (key) => { try { const v = JSON.parse(localStorage.getItem(key) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+  const avatar =
+    user?.avatar ||
+    localStorage.getItem(`avatar_${user?.email}`) ||
+    "https://i.pravatar.cc/150";
 
-    
-    localStorage.removeItem("deleted_posts");
+  useEffect(() => {
+    let cancelled = false;
+
+    const getLocal = (key) => {
+      try {
+        const value = JSON.parse(localStorage.getItem(key) || "[]");
+        return Array.isArray(value) ? value : [];
+      } catch {
+        return [];
+      }
+    };
 
     const loadMyPosts = async () => {
-      setLoading(true);
-      const deleted = getPosts(deletedKey).map(String);
+      if (!myEmail) {
+        setMyPosts([]);
+        setLoading(false);
+        return;
+      }
 
-     
-      const localMine = getPosts(myPostsKey);
+      setLoading(true);
+
+      const deleted = getLocal(deletedKey).map(String);
+      const localPosts = getLocal(myPostsKey);
 
       try {
-       
         const token = localStorage.getItem("token");
-        const res = await fetch(`${API}/posts`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
-        if (!res.ok) throw new Error("fetch failed");
-        const data = await res.json().catch(() => ({}));
-        const serverPosts = Array.isArray(data) ? data : data.posts || data.data || [];
 
-        
-        const mineFromServer = (Array.isArray(serverPosts) ? serverPosts : []).filter((p) => {
-          const authorEmail = String(p.author?.email || p.authorEmail || p.email || p.user?.email || "").trim().toLowerCase();
-          const authorId = String(p.author?._id || p.author?.id || p.authorId || p.userId || p.user?._id || p.user?.id || "");
-          return (authorEmail && authorEmail === myEmail) || (myId && authorId && authorId === myId);
+        const response = await fetch(`${API}/posts`, {
+          headers: token
+            ? { Authorization: `Bearer ${token}` }
+            : {},
         });
 
-        // 4. Merge server + local, remove duplicates, remove deleted
-        const combined = [...mineFromServer, ...localMine];
+        if (!response.ok) throw new Error("Unable to fetch posts");
+
+        const data = await response.json();
+
+        const serverPosts = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.posts)
+          ? data.posts
+          : Array.isArray(data?.data)
+          ? data.data
+          : Array.isArray(data?.data?.posts)
+          ? data.data.posts
+          : [];
+
+        const mineFromServer = serverPosts.filter((post) => {
+          const author =
+            typeof post.author === "object" && post.author !== null
+              ? post.author
+              : {};
+
+          const email = String(
+            author.email ||
+              post.authorEmail ||
+              post.email ||
+              post.user?.email ||
+              ""
+          ).trim().toLowerCase();
+
+          const authorId = String(
+            author._id ||
+              author.id ||
+              post.authorId ||
+              post.userId ||
+              post.user?._id ||
+              post.user?.id ||
+              ""
+          );
+
+          return (
+            (email && email === myEmail) ||
+            (myId && authorId && authorId === myId)
+          );
+        });
+
         const seen = new Set();
-        const mine = combined.filter((p) => {
-          const id = String(p._id || p.id);
-          if (!id || seen.has(id)) return false;
+
+        const combined = [...mineFromServer, ...localPosts]
+          .filter((post) => {
+            const id = String(post._id || post.id || "");
+
+            if (!id || id === "undefined") return false;
+            if (deleted.includes(id) || seen.has(id)) return false;
+
+            seen.add(id);
+            return true;
+          })
+          .sort(
+            (a, b) =>
+              new Date(b.createdAt || 0) -
+              new Date(a.createdAt || 0)
+          );
+
+        if (!cancelled) setMyPosts(combined);
+      } catch (error) {
+        console.error("Profile posts error:", error);
+
+        const seen = new Set();
+
+        const localMine = localPosts.filter((post) => {
+          const id = String(post._id || post.id || "");
+
+          if (!id || deleted.includes(id) || seen.has(id)) return false;
+
           seen.add(id);
-          if (deleted.includes(id)) return false;
           return true;
         });
-        setMyPosts(mine);
-      } catch {
-        // If API fail, show only my local
-        const mine = localMine.filter((p) => !deleted.includes(String(p._id || p.id)));
-        setMyPosts(mine);
+
+        if (!cancelled) setMyPosts(localMine);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     loadMyPosts();
-  }, [user?.email, myEmail, myId]);
 
-  const handleAvatarChange = (e) => {
-    const file = e.target.files?.[0];
+    return () => {
+      cancelled = true;
+    };
+  }, [myEmail, myId]);
+
+  const handleAvatarChange = (event) => {
+    const file = event.target.files?.[0];
+
     if (!file || !user) return;
+
+    if (!file.type.startsWith("image/")) {
+      alert("Please select a valid image.");
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      alert("Please choose an image smaller than 2MB.");
+      return;
+    }
+
     const reader = new FileReader();
+
     reader.onload = () => {
       const newAvatar = reader.result;
+
       setSavingAvatar(true);
-      const updatedUser = { ...user, avatar: newAvatar };
-      localStorage.setItem(`avatar_${user.email}`, newAvatar);
-      
+
       try {
-        const stored = JSON.parse(localStorage.getItem("blog_user") || "null");
-        if (stored) localStorage.setItem("blog_user", JSON.stringify({ ...stored, avatar: newAvatar }));
-      } catch {}
-      if (onUpdateUser) onUpdateUser(updatedUser);
-      setSavingAvatar(false);
+        const updatedUser = {
+          ...user,
+          avatar: newAvatar,
+        };
+
+        localStorage.setItem(
+          `avatar_${user.email}`,
+          newAvatar
+        );
+
+        localStorage.setItem(
+          "blog_user",
+          JSON.stringify(updatedUser)
+        );
+
+        onUpdateUser?.(updatedUser);
+      } catch (error) {
+        console.error("Avatar update failed:", error);
+        alert("Unable to save this image. Try a smaller image.");
+      } finally {
+        setSavingAvatar(false);
+      }
     };
+
+    reader.onerror = () => {
+      setSavingAvatar(false);
+      alert("Unable to read this image.");
+    };
+
     reader.readAsDataURL(file);
-    e.target.value = "";
+    event.target.value = "";
   };
 
-  const handleLogout = () => { if (onLogout) onLogout(); navigate("/signin"); };
+  const handleLogout = () => {
+    onLogout?.();
+    navigate("/signin");
+  };
 
   const handleDelete = async (id) => {
-    if (!window.confirm("Delete this post?")) return;
-    const idStr = String(id);
+    if (!window.confirm("Are you sure you want to delete this story?")) {
+      return;
+    }
 
-    
-    const deleted = JSON.parse(localStorage.getItem(deletedKey) || "[]");
-    if (!deleted.map(String).includes(idStr)) localStorage.setItem(deletedKey, JSON.stringify([...deleted, idStr]));
+    const idString = String(id);
 
-    
-    const mine = JSON.parse(localStorage.getItem(myPostsKey) || "[]");
-    localStorage.setItem(myPostsKey, JSON.stringify(mine.filter((p) => String(p._id || p.id) !== idStr)));
-
-    
     try {
-      const token = localStorage.getItem("token");
-      if (token && !idStr.startsWith("local-")) {
-        await fetch(`${API}/posts/${idStr}`, {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${token}` },
-        });
-      }
-    } catch {}
+      const existingDeleted = JSON.parse(
+        localStorage.getItem(deletedKey) || "[]"
+      );
 
-    setMyPosts((prev) => prev.filter((p) => String(p._id || p.id) !== idStr));
+      const deleted = Array.isArray(existingDeleted)
+        ? existingDeleted
+        : [];
+
+      if (!deleted.map(String).includes(idString)) {
+        localStorage.setItem(
+          deletedKey,
+          JSON.stringify([...deleted, idString])
+        );
+      }
+    } catch {
+      console.error("Unable to update deleted posts.");
+    }
+
+    try {
+      const existing = JSON.parse(
+        localStorage.getItem(myPostsKey) || "[]"
+      );
+
+      const local = Array.isArray(existing) ? existing : [];
+
+      localStorage.setItem(
+        myPostsKey,
+        JSON.stringify(
+          local.filter(
+            (post) => String(post._id || post.id) !== idString
+          )
+        )
+      );
+    } catch {
+      console.error("Unable to update local posts.");
+    }
+
+    setMyPosts((previous) =>
+      previous.filter(
+        (post) => String(post._id || post.id) !== idString
+      )
+    );
+
+    if (!idString.startsWith("local-")) {
+      try {
+        const token = localStorage.getItem("token");
+
+        if (token) {
+          const response = await fetch(`${API}/posts/${idString}`, {
+            method: "DELETE",
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          });
+
+          if (!response.ok) {
+            console.error("Server deletion was not confirmed.");
+          }
+        }
+      } catch (error) {
+        console.error("Server delete failed:", error);
+      }
+    }
+  };
+
+  const openPost = (post) => {
+    navigate(`/post/${post._id || post.id}`);
   };
 
   return (
-    <div className="min-h-screen bg-[#e8eaee] p-4 sm:p-5 font-sans">
-      <div className="max-w-5xl mx-auto">
-        <div className="bg-white p-4 sm:p-5 rounded-2xl shadow flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 hover:shadow-lg transition-shadow duration-300">
-          <div className="flex items-start gap-3 sm:gap-4 min-w-0">
-            <div className="relative shrink-0 group">
-              <img src={avatar} className="w-14 h-14 sm:w-16 sm:h-16 rounded-full object-cover group-hover:ring-4 group-hover:ring-blue-100 transition-all" alt="" />
-              <button onClick={() => fileRef.current?.click()} className="absolute -bottom-1 -right-1 bg-black text-white w-6 h-6 rounded-full text-[11px] flex items-center justify-center shadow hover:bg-blue-600 hover:scale-110 transition-all">✏️</button>
-              <input ref={fileRef} type="file" accept="image/*" onChange={handleAvatarChange} className="hidden" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h1 className="text-lg sm:text-xl font-bold truncate">{user?.name}</h1>
-              <p className="text-sm text-gray-500 break-all">{user?.email}</p>
-              <button onClick={() => fileRef.current?.click()} className="text-xs text-blue-600 font-semibold underline mt-1 hover:text-blue-800">{savingAvatar ? "Saving..." : "Change picture"}</button>
-            </div>
-          </div>
-          <div className="flex gap-2 w-full sm:w-auto shrink-0">
-            <Link to="/create" className="bg-black text-white px-4 py-2.5 rounded-full text-sm font-semibold text-center flex-1 sm:flex-none whitespace-nowrap hover:bg-blue-600 hover:scale-105 transition-all duration-300">+ New Post</Link>
-            <button onClick={handleLogout} className="bg-red-50 text-red-600 px-4 py-2.5 rounded-full text-sm font-semibold flex-1 sm:flex-none whitespace-nowrap hover:bg-red-600 hover:text-white transition-all duration-300">Logout</button>
-          </div>
+    <main className="min-h-screen bg-[#f8f6f1] text-[#292721] px-5 sm:px-8 lg:px-14 py-10 md:py-16">
+
+      <div className="max-w-7xl mx-auto">
+
+        {/* Profile heading */}
+        <div className="border-b border-[#ded8ce] pb-8 mb-10">
+          <p className="text-[10px] uppercase tracking-[0.35em] text-[#a7834e] mb-3">
+            Field Notes / Account
+          </p>
+
+          <h1 className="font-serif text-4xl sm:text-5xl">
+            Your space<span className="text-[#b18b54]">.</span>
+          </h1>
+
+          <p className="text-sm text-[#89847c] mt-3">
+            Manage your profile and the stories you've shared.
+          </p>
         </div>
-        <h2 className="font-bold text-lg mt-8 mb-4">My Posts ({myPosts.length})</h2>
-        {loading ? <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">{[1,2,3].map(i => <div key={i} className="bg-gray-100 h-56 rounded-2xl animate-pulse"></div>)}</div>
-        : myPosts.length === 0 ? <p className="text-gray-500 text-center mt-10">No posts yet. <Link to="/create" className="underline font-bold text-black hover:text-blue-600">Create one</Link></p>
-        : <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {myPosts.map((post) => (
-            <div key={post._id || post.id} onClick={() => navigate(`/post/${post._id || post.id}`)} className="group bg-white rounded-2xl overflow-hidden shadow hover:shadow-[0_20px_50px_rgba(37,99,235,0.25)] hover:-translate-y-2 hover:scale-[1.02] transition-all duration-500 cursor-pointer border border-gray-100 hover:border-blue-200">
-              {post.image && <div className="overflow-hidden"><img src={post.image} className="w-full h-40 object-cover transition-transform duration-700 group-hover:scale-110 group-hover:rotate-1" alt="" /></div>}
-              <div className="p-4">
-                <h3 className="font-bold leading-snug group-hover:text-blue-700 transition-colors">{post.title}</h3>
-                <p className="text-sm text-gray-500 mt-1 line-clamp-3">{post.description || post.content}</p>
-                <p className="text-xs text-gray-400 mt-2">{post.tags?.join(", ")}</p>
-                <div className="flex items-center justify-between mt-3">
-                  <span className="text-blue-600 text-xs font-semibold flex items-center gap-1">View <span className="inline-block transition-transform duration-300 group-hover:translate-x-1">→</span></span>
-                  <button onClick={(e) => { e.stopPropagation(); handleDelete(post._id || post.id); }} className="text-red-500 text-xs font-semibold px-2 py-1 rounded-full hover:bg-red-50">Delete</button>
-                </div>
+
+        {/* Profile information */}
+        <section className="bg-white border border-[#e9e4db] p-6 sm:p-8 md:p-10 mb-12">
+
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-7">
+
+            <div className="flex items-center gap-5 min-w-0">
+
+              <div className="relative shrink-0">
+
+                <img
+                  src={avatar}
+                  alt="Profile"
+                  className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover border-4 border-[#f1ece3]"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={savingAvatar}
+                  className="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-[#292721] text-white flex items-center justify-center hover:bg-[#a7834e] transition-colors"
+                  aria-label="Change profile picture"
+                >
+                  ✎
+                </button>
+
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleAvatarChange}
+                  className="hidden"
+                />
+
               </div>
+
+              <div className="min-w-0">
+                <h2 className="font-serif text-2xl sm:text-3xl truncate">
+                  {user?.name || "Welcome"}
+                </h2>
+
+                <p className="text-sm text-[#89847c] mt-2 break-all">
+                  {user?.email}
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  disabled={savingAvatar}
+                  className="text-xs text-[#a7834e] font-semibold mt-3 hover:underline"
+                >
+                  {savingAvatar ? "Saving..." : "Change photograph"}
+                </button>
+              </div>
+
             </div>
-          ))}
-        </div>}
+
+            <div className="flex flex-wrap gap-3">
+
+              <Link
+                to="/create"
+                className="bg-[#292721] text-white px-6 py-3 text-xs uppercase tracking-widest hover:bg-[#a7834e] transition-colors"
+              >
+                + New story
+              </Link>
+
+              <button
+                onClick={handleLogout}
+                className="border border-[#ded8ce] px-6 py-3 text-xs uppercase tracking-widest hover:border-red-400 hover:text-red-600 transition-colors"
+              >
+                Logout
+              </button>
+
+            </div>
+
+          </div>
+
+        </section>
+
+        {/* My stories */}
+        <section>
+
+          <div className="flex items-end justify-between border-b border-[#ded8ce] pb-5 mb-8">
+            <div>
+              <p className="text-[10px] uppercase tracking-[0.3em] text-[#a7834e] mb-2">
+                Your collection
+              </p>
+
+              <h2 className="font-serif text-3xl sm:text-4xl">
+                My Stories
+              </h2>
+            </div>
+
+            <span className="text-xs text-[#89847c]">
+              {myPosts.length} {myPosts.length === 1 ? "story" : "stories"}
+            </span>
+          </div>
+
+          {loading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
+              {[1, 2, 3].map((item) => (
+                <div
+                  key={item}
+                  className="h-72 bg-[#eee9df] animate-pulse"
+                />
+              ))}
+            </div>
+          ) : myPosts.length === 0 ? (
+            <div className="text-center py-20 bg-white border border-[#e9e4db]">
+
+              <p className="font-serif text-3xl">
+                Your story begins here.
+              </p>
+
+              <p className="text-sm text-[#89847c] mt-3">
+                You haven't published any stories yet.
+              </p>
+
+              <Link
+                to="/create"
+                className="inline-block mt-7 bg-[#292721] text-white px-7 py-3 text-xs uppercase tracking-widest hover:bg-[#a7834e] transition-colors"
+              >
+                Write your first story
+              </Link>
+
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
+
+              {myPosts.map((post, index) => (
+                <article
+                  key={post._id || post.id || index}
+                  onClick={() => openPost(post)}
+                  className="group bg-white border border-[#e9e4db] overflow-hidden cursor-pointer hover:-translate-y-1 hover:shadow-xl transition-all duration-500"
+                >
+
+                  <div className="relative overflow-hidden aspect-[16/10] bg-[#eee9df]">
+
+                    {post.image || post.imageUrl || post.coverImage ? (
+                      <img
+                        src={post.image || post.imageUrl || post.coverImage}
+                        alt={post.title || "Article"}
+                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center">
+                        <span className="font-serif text-5xl text-[#b18b54]">
+                          F.
+                        </span>
+                      </div>
+                    )}
+
+                  </div>
+
+                  <div className="p-6">
+
+                    <p className="text-[9px] uppercase tracking-[0.25em] text-[#a7834e] mb-3">
+                      {post.category?.name ||
+                        post.category ||
+                        "Personal story"}
+                    </p>
+
+                    <h3 className="font-serif text-2xl leading-snug group-hover:text-[#a7834e] transition-colors line-clamp-2">
+                      {post.title || "Untitled story"}
+                    </h3>
+
+                    <p className="text-sm text-[#89847c] leading-6 mt-3 line-clamp-3">
+                      {post.excerpt || post.description || post.content || ""}
+                    </p>
+
+                    <div className="flex items-center justify-between border-t border-[#eee9df] mt-5 pt-4">
+
+                      <span className="text-[10px] uppercase tracking-widest text-[#a7834e]">
+                        Read story →
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          handleDelete(post._id || post.id);
+                        }}
+                        className="text-xs text-[#a49b90] hover:text-red-600 transition-colors"
+                      >
+                        Delete
+                      </button>
+
+                    </div>
+
+                  </div>
+
+                </article>
+              ))}
+
+            </div>
+          )}
+
+        </section>
+
       </div>
-    </div>
+
+    </main>
   );
 }
